@@ -1,65 +1,85 @@
+<div align="center">
+
 # Trading Strategy Case Studies
 
-A short series of engineering write-ups about **how I validate quantitative
-trading strategies so I don't fool myself.** The strategies themselves are
-almost beside the point — the interesting part is the validation methodology
-that decides whether a promising backtest is a real edge or an expensive way to
-memorize the past.
+**Post-mortems from tuning real trading strategies — including the ones that didn't survive validation.**
 
-These are drawn from a personal systematic-trading research system I build and
-run: a Python engine that screens equities and ETFs, backtests candidate
-strategies over ~10–26 years of daily bars, and promotes only the ones that
-survive a battery of out-of-sample and robustness tests. Every number cited in
-these case studies is transcribed from that system's research logs.
+</div>
 
-## The case studies
+<div align="center">
+  <img src="assets/full_window_trap.png" alt="Ranking strategies on the full backtest window promotes the variant that fails out-of-sample validation" width="720">
+</div>
 
-### [01 — Killing an overfit strategy](case-studies/01-killing-an-overfit-strategy.md)
+<div align="center">
+<sub>The variant that tops the backtest leaderboard is the one I threw out. This repo is about why.</sub>
+</div>
 
-A momentum strategy for Canadian equities looked improvable. A parameter sweep
-turned up several individual tweaks that each beat the baseline *and* passed a
-split-half walk-forward test. Then every **combination** of those same tweaks
-failed the second half — the textbook signature of overfitting. Separately, an
-ATR-based exit that ranked #1 on the full-period leaderboard was exposed as a
-curve fit the moment it went through walk-forward. This is the story of the
-validation discipline that caught both, and why "it beat the baseline over the
-whole window" is the most dangerous sentence in quant research.
+---
 
-### [02 — What twelve more years of history did to a "good" strategy](case-studies/02-etf-rotation-long-history.md)
+These are engineering write-ups about **how I validate quantitative trading
+strategies so I don't fool myself.** The strategies are almost beside the point
+— the hero is the validation methodology that decides whether a promising
+backtest is a real edge or an expensive way to memorize the past.
 
-An ETF rotation strategy backtested cleanly over 2016–2026: ~15% CAGR, 25%
-drawdown, beat its benchmark in 8 of 10 years. Then I rebuilt the price history
-back to 2004 and ran it through 2008. The edge survived out of sample — but
-shrank by more than half, the drawdown estimate jumped from 25% to 33%, and a
-parameter I'd been proud of turned out to be indistinguishable from data-vendor
-noise. A case study in how short backtests systematically flatter you, and how a
-block bootstrap keeps you honest about whether an edge is real.
+They're drawn from a personal systematic-trading research system: a Python
+engine that screens equities and ETFs, backtests candidate strategies over
+roughly 10–26 years of daily bars, and promotes only the ones that survive a
+battery of out-of-sample and robustness tests. Every number cited is transcribed
+from that system's research logs.
 
-## Methodology, in one place
+## The cases
 
-The recurring toolkit across both studies:
+| Case | What happened | The takeaway |
+|------|---------------|--------------|
+| **[01 — Killing an overfit strategy](case-studies/01-killing-an-overfit-strategy.md)** | A parameter sweep found individual tweaks that each beat the baseline and passed walk-forward — but every *combination* failed the second half, and an ATR exit that topped the leaderboard was a curve fit. | "It beat the baseline over the whole window" is the most dangerous sentence in quant research. |
+| **[02 — What twelve more years of history did to a "good" strategy](case-studies/02-etf-rotation-long-history.md)** | An ETF rotation that looked done over 2016–2026 got demoted once I rebuilt the price history to 2004 and ran it through 2008: the edge shrank by half, drawdown went 25% → 33%, and a prized parameter turned out to be vendor noise. | Short backtests systematically flatter you; a block bootstrap keeps you honest about whether an edge is real. |
 
-| Technique | What it protects against |
-|-----------|--------------------------|
-| **Split-half / walk-forward** | Parameters that only work in the regime they were fit on |
-| **Single-parameter vs combination robustness** | Stacking individually-valid tweaks into an overfit whole |
-| **Out-of-sample discipline** | Reporting in-sample results as if they were predictive |
-| **Block bootstrap** | Treating one lucky historical path as if it were the only possible one |
-| **Longer history** | Backtests that never saw a real crisis |
-| **Vendor/calendar sensitivity checks** | Mistaking data-source artifacts for signal |
+## Methodology
+
+The repo reads as a methodology showcase, not just a set of stories. The
+recurring toolkit across both cases:
+
+- **Split-half / walk-forward validation** — fit and inspect on the first half
+  of history, judge on the second half the parameters never saw. A real edge
+  shows up in both halves; an overfit one shines in the first and collapses in
+  the second. This is the single test that decided most of the calls in case 01.
+- **Out-of-sample discipline** — never trust a metric computed on the data you
+  tuned against. That number measures how well you memorized the sample, not how
+  well the strategy generalizes.
+- **Single-parameter vs combination robustness** — a tweak passing validation on
+  its own is necessary but not sufficient. Tweaks that each work alone can
+  combine into an overfit whole when they exploit the same underlying mechanism,
+  so the combination has to clear the bar independently.
+- **Block bootstrap** — one realized backtest is a single draw from a
+  distribution of paths that could have happened. Resampling returns in blocks
+  turns "it beat the benchmark" into a probability the edge is real and a
+  confidence interval around it.
+- **Longer history** — a backtest can only describe the regimes it contains. If
+  the sample never includes a slow bear market, its risk numbers are fiction.
+- **Vendor / calendar sensitivity checks** — before celebrating a parameter,
+  confirm its effect is larger than the disagreement between two data vendors or
+  the luck of a rebalance date. A surprising amount of "signal" lives inside the
+  noise floor.
 
 ## Repository layout
 
 ```
-README.md                                    # this file
+README.md
 case-studies/
   01-killing-an-overfit-strategy.md
   02-etf-rotation-long-history.md
 assets/
-  make_charts.py                             # regenerates every chart from the cited numbers
-  *.png                                       # charts embedded in the case studies
+  make_charts.py    # regenerates every chart from the cited numbers
+  *.png             # charts embedded in the case studies and this README
 ```
 
-Charts are generated by `assets/make_charts.py`; the numbers in that script are
-transcribed directly from the underlying research logs and are cited inline in
-each case study.
+Charts are generated by [`assets/make_charts.py`](assets/make_charts.py); the
+numbers in that script are transcribed directly from the underlying research
+logs and cited inline in each case study.
+
+## License
+
+The written case studies and charts are released under
+[Creative Commons Attribution 4.0](LICENSE) (CC-BY-4.0) — reuse freely with
+attribution. CC-BY was chosen over a software license like MIT because the
+primary content here is prose and figures rather than reusable source code.
